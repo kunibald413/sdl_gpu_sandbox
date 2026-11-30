@@ -8,6 +8,8 @@ typedef struct Cube3DContext {
     SDL_GPUGraphicsPipeline *Pipeline;
     SDL_GPUBuffer *VertexBuffer;
     SDL_GPUBuffer *IndexBuffer;
+
+    float Angle;
 } Cube3DContext;
 
 typedef struct Cube3DUniform {
@@ -210,6 +212,8 @@ static int Init(Context *c) {
     data->VertexBuffer = vert_buffer;
     data->IndexBuffer = idx_buffer;
 
+    data->Angle = 3.14f / 4.0f;
+
     c->ExampleData = data;
 
     return 0;
@@ -224,6 +228,50 @@ static void OnAppEvent(Context *c, SDL_Event *event) {
     (void)c;
     (void)event;
 }
+
+typedef struct Mat4 {
+    float m00, m01, m02, m03;
+    float m10, m11, m12, m13;
+    float m20, m21, m22, m23;
+    float m30, m31, m32, m33;
+} Mat4;
+
+Mat4 MatIdentity() {
+    return (Mat4) {
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0,
+    };
+}
+
+Mat4 MatMul(Mat4 a, Mat4 b) {
+    // row of a by column of b
+    Mat4 res = {0};
+    // row 0
+    res.m00 = a.m00*b.m00 + a.m01*b.m10 + a.m02*b.m20 + a.m03*b.m30;
+    res.m01 = a.m00*b.m01 + a.m01*b.m11 + a.m02*b.m21 + a.m03*b.m31;
+    res.m02 = a.m00*b.m02 + a.m01*b.m12 + a.m02*b.m22 + a.m03*b.m32;
+    res.m03 = a.m00*b.m03 + a.m01*b.m13 + a.m02*b.m23 + a.m03*b.m33;
+    // row 1
+    res.m10 = a.m10*b.m00 + a.m11*b.m10 + a.m12*b.m20 + a.m13*b.m30;
+    res.m11 = a.m10*b.m01 + a.m11*b.m11 + a.m12*b.m21 + a.m13*b.m31;
+    res.m12 = a.m10*b.m02 + a.m11*b.m12 + a.m12*b.m22 + a.m13*b.m32;
+    res.m13 = a.m10*b.m03 + a.m11*b.m13 + a.m12*b.m23 + a.m13*b.m33;
+    // row 2
+    res.m20 = a.m20*b.m00 + a.m21*b.m10 + a.m22*b.m20 + a.m23*b.m30;
+    res.m21 = a.m20*b.m01 + a.m21*b.m11 + a.m22*b.m21 + a.m23*b.m31;
+    res.m22 = a.m20*b.m02 + a.m21*b.m12 + a.m22*b.m22 + a.m23*b.m32;
+    res.m23 = a.m20*b.m03 + a.m21*b.m13 + a.m22*b.m23 + a.m23*b.m33;
+    // row 3
+    res.m30 = a.m30*b.m00 + a.m31*b.m10 + a.m32*b.m20 + a.m33*b.m30;
+    res.m31 = a.m30*b.m01 + a.m31*b.m11 + a.m32*b.m21 + a.m33*b.m31;
+    res.m32 = a.m30*b.m02 + a.m31*b.m12 + a.m32*b.m22 + a.m33*b.m32;
+    res.m33 = a.m30*b.m03 + a.m31*b.m13 + a.m32*b.m23 + a.m33*b.m33;
+    return res;
+}
+
+
 
 static int Draw(Context *c) {
     (void)c;
@@ -250,25 +298,42 @@ static int Draw(Context *c) {
 
         float t = (float)SDL_GetTicks()  / 1000.0;
 
+        float sin_t = SDL_sinf(t);
+        float cos_t = SDL_cosf(t);
 
-        float s = SDL_sinf(t);
-        float c = SDL_cosf(t);
+        //float rad = 3.14 / 1.0;
+        //rad = cos_t * rad;
 
-        float rad = 3.14 / 3;
-        rad = c * rad;
-        c = SDL_cosf(rad);
-        s = SDL_sinf(rad);
+        float Rad = ctx->Angle;
+        cos_t = SDL_cosf(Rad);
+        sin_t = SDL_sinf(Rad);
 
-        float mat_identity[4*4] = {
-            c,    0.0f,    -s, 0.0f,
-            0.0f, 1.0f, 0.0,  0.0f,
-              s, 0.0,     c, 0.0f,
-            0.0f, 0.0f, 0.0f, 1.0f
-        };
+        static const float TAU = 6.283185f;
+        ctx->Angle += 0.0033;
+        if (ctx->Angle >= TAU) {
+            ctx->Angle -= TAU;
+        }
 
+        float scale = 0.5f;
+        Mat4 matScale = MatIdentity();
+        matScale.m00 = scale;
+        matScale.m11 = scale;
+        matScale.m22 = scale;
+
+        // x axis rotation, x is fixed
+        Mat4 rotX = MatIdentity();
+        rotX.m11 = cos_t;  rotX.m12 = -sin_t;
+        rotX.m21 = sin_t;  rotX.m22 = cos_t;
+
+        // y axis rotation, y is fixed
+        Mat4 rotY = MatIdentity();
+        rotY.m00 = cos_t;  rotY.m02 = sin_t;
+        rotY.m20 = -sin_t; rotY.m22 = cos_t;
+
+        Mat4 mvp = MatMul(rotY, MatMul(rotX, matScale));
 
         SDL_BindGPUGraphicsPipeline(pass, ctx->Pipeline);
-        SDL_PushGPUVertexUniformData(cmd, 0, mat_identity, sizeof(mat_identity));
+        SDL_PushGPUVertexUniformData(cmd, 0, &mvp, sizeof(mvp));
 
         SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding) {.buffer = ctx->VertexBuffer, .offset = 0}, 1);
         SDL_BindGPUIndexBuffer(pass, &(SDL_GPUBufferBinding) {.buffer = ctx->IndexBuffer, .offset = 0}, SDL_GPU_INDEXELEMENTSIZE_32BIT);
