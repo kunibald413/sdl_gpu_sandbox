@@ -9,8 +9,14 @@ typedef struct Cube3DContext {
     SDL_GPUBuffer *VertexBuffer;
     SDL_GPUBuffer *IndexBuffer;
 
+    Uint32 ScreenW;
+    Uint32 ScreenH;
     float Angle;
+    float CubeScale;
 } Cube3DContext;
+
+#define MAX(x, y) ((x > y)? x : y)
+#define MIN(x, y) ((x < y)? x : y)
 
 typedef struct Cube3DUniform {
     float MVP[4*4]; // row major
@@ -213,6 +219,7 @@ static int Init(Context *c) {
     data->IndexBuffer = idx_buffer;
 
     data->Angle = 3.14f / 4.0f;
+    data->CubeScale = 0.5;
 
     c->ExampleData = data;
 
@@ -227,6 +234,13 @@ static int Update(Context *c) {
 static void OnAppEvent(Context *c, SDL_Event *event) {
     (void)c;
     (void)event;
+    Cube3DContext *ctx = (Cube3DContext *)c->ExampleData;
+    if (event->type == SDL_EVENT_MOUSE_MOTION) {
+        if (ctx->ScreenW > 0) {
+            float y_norm = event->motion.y / (float)ctx->ScreenH;
+            ctx->CubeScale = MAX(0.05f, MIN(1.0f, y_norm));
+        }
+    }
 }
 
 typedef struct Mat4 {
@@ -286,6 +300,8 @@ static int Draw(Context *c) {
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, c->Window, &swap_tex,&width, &height)){
         return -1;
     }
+    ctx->ScreenW = width;
+    ctx->ScreenH = height;
 
     if (swap_tex) {
         SDL_GPUColorTargetInfo ct = {
@@ -314,7 +330,7 @@ static int Draw(Context *c) {
             ctx->Angle -= TAU;
         }
 
-        float scale = 0.5f;
+        float scale = ctx->CubeScale;
         Mat4 matScale = MatIdentity();
         matScale.m00 = scale;
         matScale.m11 = scale;
