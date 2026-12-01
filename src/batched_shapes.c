@@ -3,23 +3,23 @@
 #include "example_base.h"
 #include "shaders.h"
 
-typedef struct BatchedShapesCtx {
-    SDL_FColor Color;
-    SDL_GPUBuffer *StorageBuffer;
-    SDL_GPUTransferBuffer *DataTransferBuffer;
-    SDL_GPUGraphicsPipeline *GraphicsPipeline;
-} BatchedShapesCtx;
-
-// shapedata
-//    float x,y screen pos
-//    float half_extent (radius)
-//    u32 packed rgb color
-
 typedef struct ShapeData {
     float X, Y; // screen pos
     float HalfExtent; // or radius
     uint32_t Color; // packed rbg
 } ShapeData;
+
+
+typedef struct BatchedShapesCtx {
+    SDL_FColor Color;
+    SDL_GPUBuffer *StorageBuffer;
+    SDL_GPUTransferBuffer *DataTransferBuffer;
+    SDL_GPUGraphicsPipeline *GraphicsPipeline;
+    ShapeData *Shapes;
+    Uint32 VisibleShapesCount;
+    int RequestedRrollShapes;
+} BatchedShapesCtx;
+
 
 #define MAX_SHAPES (1 << 20)
 
@@ -36,11 +36,40 @@ typedef struct ShapeData {
 // frag 
 //   output color
 
+static inline uint32_t PackRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    return ((uint32_t)r) | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);
+}
+
+static void RollShapeData(ShapeData *shape_data_arr, Uint32 shape_count, Uint16 width, Uint16 height) {
+    if (shape_count > MAX_SHAPES) {
+        shape_count = (Uint32)MAX_SHAPES;
+    }
+    const Sint32 MAX_COLOR = 255;
+    const Sint8 MIN_COLOR = 10;
+    for (Uint32 i = 0; i < shape_count; i++) {
+        float half = 4.0f + SDL_randf() * 20.0f; // 4..24 px radius
+
+        shape_data_arr[i].X = half + SDL_randf() * ((float)width  - half * 2.0f);
+        shape_data_arr[i].Y = half + SDL_randf() * ((float)height - half * 2.0f);
+        shape_data_arr[i].HalfExtent = half;
+        shape_data_arr[i].Color = PackRGBA8(
+            (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+            (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+            (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+            MAX_COLOR                           
+        );
+    }
+}
+
 static int Init(Context *c) {
+    int windowW, windowH;
+    if (!SDL_GetWindowSize(c->Window, &windowW, &windowH)) {
+        SDL_Log("Failed to get window size %s", SDL_GetError()); return 1;
+    }
+
     BatchedShapesCtx* data = SDL_calloc(1, sizeof(BatchedShapesCtx));
     if (!data) return 1;
-    data->Color = (SDL_FColor) {0.01, 0.02, 0.05, 1.0};
-    c->ExampleData = data;
+
     // shaders
     SDL_GPUShader *vert = LoadShader(c->Device, "BatchedShapes.vert", 0, 1, 1, 0);
     if (!vert) {SDL_Log("Failed create vert shader %s", SDL_GetError()); return 1; }
@@ -85,25 +114,50 @@ static int Init(Context *c) {
     SDL_ReleaseGPUShader(c->Device, vert);
     SDL_ReleaseGPUShader(c->Device, frag);
     if (!pipe) {SDL_Log("Failed create graphics pipeline %s", SDL_GetError()); return 1; }
-
+    
+    
+    ShapeData *shape_data = SDL_calloc(MAX_SHAPES, sizeof(ShapeData));
+    if (!shape_data) {SDL_Log("Faild to allocate shape data %s", SDL_GetError()); return 1; }
+    
+    
     data->StorageBuffer = storage_buff;
     data->DataTransferBuffer = transfer_buff;
     data->GraphicsPipeline = pipe;
+    data->Shapes = shape_data;
+    data->VisibleShapesCount = 126;
+    data->RequestedRrollShapes = 0;
+    data->Color = (SDL_FColor) {0.01, 0.01, 0.01, 1.0};
     c->ExampleData = data;
 
+    RollShapeData(shape_data, data->VisibleShapesCount, windowW, windowH);
+
     return 0;
+}
+
+static void OnAppEvent(Context *c, SDL_Event *event) {
+    (void)c;
+    (void)event;
+    BatchedShapesCtx *ctx = (BatchedShapesCtx *)c->ExampleData;
+    if (event->type == SDL_EVENT_KEY_DOWN) {
+        if (event->key.key == SDLK_UP) ctx->VisibleShapesCount++;
+        if (event->key.key == SDLK_DOWN) ctx->VisibleShapesCount--;
+        if (event->key.key == SDLK_R) ctx->RequestedRrollShapes++;
+    }
 }
 
 static int Update(Context *c) {
     (void)c;
     BatchedShapesCtx* data = (BatchedShapesCtx *)c->ExampleData;
 
+    int windowW, windowH;
+    if (data->RequestedRrollShapes && data->VisibleShapesCount > 0 && SDL_GetWindowSize(c->Window, &windowW, &windowH)) {
+        data->RequestedRrollShapes = 0;
+        RollShapeData(data->Shapes, data->VisibleShapesCount, windowW, windowH);
+    }
+
     return 0;
 }
 
-static inline uint32_t PackRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    return ((uint32_t)r) | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);
-}
 
 
 static int Draw(Context *c) {
@@ -120,50 +174,39 @@ static int Draw(Context *c) {
 
     if (swapchain) {
         // copy pass
-		ShapeData* dataPtr = SDL_MapGPUTransferBuffer(
-			c->Device,
-			data->DataTransferBuffer,
-			true
-		);
-
-        Uint32 shape_count = 126;
+        
+        Uint32 shape_count = data->VisibleShapesCount;
         if (shape_count > MAX_SHAPES) {
             shape_count = (Uint32)MAX_SHAPES;
         }
-        const Sint32 MAX_COLOR = 255;
-        const Sint8 MIN_COLOR = 10;
-        for (Uint32 i = 0; i < shape_count; i++) {
-            float half = 4.0f + SDL_randf() * 20.0f; // 4..24 px radius
-
-            dataPtr[i].X = half + SDL_randf() * ((float)width  - half * 2.0f);
-            dataPtr[i].Y = half + SDL_randf() * ((float)height - half * 2.0f);
-            dataPtr[i].HalfExtent = half;
-            dataPtr[i].Color = PackRGBA8(
-                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
-                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
-                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
-                MAX_COLOR                           
-            );
+        if (shape_count < 0) {
+            shape_count = 1;
         }
 
+        ShapeData* dataPtr = SDL_MapGPUTransferBuffer(
+            c->Device,
+            data->DataTransferBuffer,
+            true
+        );
+        SDL_memcpy(dataPtr, data->Shapes, sizeof(ShapeData) * shape_count);
+        SDL_UnmapGPUTransferBuffer(c->Device, data->DataTransferBuffer);
 
-		SDL_UnmapGPUTransferBuffer(c->Device, data->DataTransferBuffer);
+        SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmd);
+        SDL_UploadToGPUBuffer(
+            copyPass,
+            &(SDL_GPUTransferBufferLocation) {
+                .transfer_buffer = data->DataTransferBuffer,
+                .offset = 0
+            },
+            &(SDL_GPUBufferRegion) {
+                .buffer = data->StorageBuffer,
+                .offset = 0,
+                .size = shape_count * sizeof(ShapeData)
+            },
+            true
+        );
+        SDL_EndGPUCopyPass(copyPass);
 
-		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmd);
-		SDL_UploadToGPUBuffer(
-			copyPass,
-			&(SDL_GPUTransferBufferLocation) {
-				.transfer_buffer = data->DataTransferBuffer,
-				.offset = 0
-			},
-			&(SDL_GPUBufferRegion) {
-				.buffer = data->StorageBuffer,
-				.offset = 0,
-				.size = shape_count * sizeof(ShapeData)
-			},
-			true
-		);
-		SDL_EndGPUCopyPass(copyPass);
 
         // render pass
         SDL_GPUColorTargetInfo cti = {0};
@@ -205,10 +248,13 @@ static void Quit(Context *c) {
     if (data->GraphicsPipeline) SDL_ReleaseGPUGraphicsPipeline(c->Device, data->GraphicsPipeline);
     data->GraphicsPipeline = NULL;
 
+    if (data->Shapes) SDL_free(data->Shapes);
+    data->Shapes = NULL;
+
     SDL_free(data);
     c->ExampleData = NULL;
 }
 
 Example BatchedShapes_Example = {
-    "BatchedShapes", Init, Update, Draw, Quit
+    "BatchedShapes", Init, Update, Draw, Quit, OnAppEvent
 };
