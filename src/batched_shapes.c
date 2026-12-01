@@ -139,8 +139,12 @@ static void OnAppEvent(Context *c, SDL_Event *event) {
     (void)event;
     BatchedShapesCtx *ctx = (BatchedShapesCtx *)c->ExampleData;
     if (event->type == SDL_EVENT_KEY_DOWN) {
-        if (event->key.key == SDLK_UP) ctx->VisibleShapesCount++;
-        if (event->key.key == SDLK_DOWN) ctx->VisibleShapesCount--;
+        if (event->key.key == SDLK_UP && ctx->VisibleShapesCount < MAX_SHAPES) {
+            ctx->VisibleShapesCount++;
+        } 
+        if (event->key.key == SDLK_DOWN && ctx->VisibleShapesCount > 1) {
+            ctx->VisibleShapesCount--;
+        } 
         if (event->key.key == SDLK_R) ctx->RequestedRrollShapes++;
     }
 }
@@ -179,7 +183,7 @@ static int Draw(Context *c) {
         if (shape_count > MAX_SHAPES) {
             shape_count = (Uint32)MAX_SHAPES;
         }
-        if (shape_count < 0) {
+        if (shape_count <= 0) {
             shape_count = 1;
         }
 
