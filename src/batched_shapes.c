@@ -96,8 +96,15 @@ static int Init(Context *c) {
 
 static int Update(Context *c) {
     (void)c;
+    BatchedShapesCtx* data = (BatchedShapesCtx *)c->ExampleData;
+
     return 0;
 }
+
+static inline uint32_t PackRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    return ((uint32_t)r) | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);
+}
+
 
 static int Draw(Context *c) {
     BatchedShapesCtx* data = (BatchedShapesCtx *)c->ExampleData;
@@ -112,6 +119,53 @@ static int Draw(Context *c) {
     }
 
     if (swapchain) {
+        // copy pass
+		ShapeData* dataPtr = SDL_MapGPUTransferBuffer(
+			c->Device,
+			data->DataTransferBuffer,
+			true
+		);
+
+        Uint32 shape_count = 126;
+        if (shape_count > MAX_SHAPES) {
+            shape_count = (Uint32)MAX_SHAPES;
+        }
+        const Sint32 MAX_COLOR = 255;
+        const Sint8 MIN_COLOR = 10;
+        for (Uint32 i = 0; i < shape_count; i++) {
+            float half = 4.0f + SDL_randf() * 20.0f; // 4..24 px radius
+
+            dataPtr[i].X = half + SDL_randf() * ((float)width  - half * 2.0f);
+            dataPtr[i].Y = half + SDL_randf() * ((float)height - half * 2.0f);
+            dataPtr[i].HalfExtent = half;
+            dataPtr[i].Color = PackRGBA8(
+                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+                (uint8_t)(MIN_COLOR + SDL_rand(MAX_COLOR - MIN_COLOR)),
+                MAX_COLOR                           
+            );
+        }
+
+
+		SDL_UnmapGPUTransferBuffer(c->Device, data->DataTransferBuffer);
+
+		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmd);
+		SDL_UploadToGPUBuffer(
+			copyPass,
+			&(SDL_GPUTransferBufferLocation) {
+				.transfer_buffer = data->DataTransferBuffer,
+				.offset = 0
+			},
+			&(SDL_GPUBufferRegion) {
+				.buffer = data->StorageBuffer,
+				.offset = 0,
+				.size = shape_count * sizeof(ShapeData)
+			},
+			true
+		);
+		SDL_EndGPUCopyPass(copyPass);
+
+        // render pass
         SDL_GPUColorTargetInfo cti = {0};
         cti.texture     = swapchain;
         cti.clear_color = data->Color;
@@ -120,9 +174,17 @@ static int Draw(Context *c) {
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &cti, 1, NULL);
 
         // bind pipe
+        SDL_BindGPUGraphicsPipeline(pass, data->GraphicsPipeline);
+
         // bind storage buffer
+        SDL_BindGPUVertexStorageBuffers(pass, 0, &data->StorageBuffer, 1);
+
         // push screen size uniform
-        // draw primitives (6 verts, )
+        float screen_size[2] = { (float)width, (float)height };
+		SDL_PushGPUVertexUniformData(cmd, 0, screen_size, sizeof(screen_size));
+
+        // draw primitives (6 verts, per shape)
+        SDL_DrawGPUPrimitives(pass, 6, shape_count, 0, 0);
 
         SDL_EndGPURenderPass(pass);
     }
