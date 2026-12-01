@@ -1,0 +1,416 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+#pragma clang diagnostic ignored "-Wmissing-braces"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+template<typename T, size_t Num>
+struct spvUnsafeArray
+{
+    T elements[Num ? Num : 1];
+    
+    thread T& operator [] (size_t pos) thread
+    {
+        return elements[pos];
+    }
+    constexpr const thread T& operator [] (size_t pos) const thread
+    {
+        return elements[pos];
+    }
+    
+    device T& operator [] (size_t pos) device
+    {
+        return elements[pos];
+    }
+    constexpr const device T& operator [] (size_t pos) const device
+    {
+        return elements[pos];
+    }
+    
+    constexpr const constant T& operator [] (size_t pos) const constant
+    {
+        return elements[pos];
+    }
+    
+    threadgroup T& operator [] (size_t pos) threadgroup
+    {
+        return elements[pos];
+    }
+    constexpr const threadgroup T& operator [] (size_t pos) const threadgroup
+    {
+        return elements[pos];
+    }
+};
+
+struct type_UniformBuffer
+{
+    uint Seed;
+    int Variety;
+    int Steps;
+    float Zoom;
+    float2 Pan;
+    float Time;
+    float _Pad;
+};
+
+constant spvUnsafeArray<float3, 9> _95 = spvUnsafeArray<float3, 9>({ float3(0.078431375324726104736328125, 0.15686275064945220947265625, 0.2941176593303680419921875), float3(0.968627452850341796875, 0.968627452850341796875, 0.949019610881805419921875), float3(0.800000011920928955078125, 0.4745098054409027099609375, 0.654901981353759765625), float3(0.3372549116611480712890625, 0.705882370471954345703125, 0.91372549533843994140625), float3(0.941176474094390869140625, 0.894117653369903564453125, 0.2588235437870025634765625), float3(0.83529412746429443359375, 0.3686274588108062744140625, 0.0), float3(0.0, 0.619607865810394287109375, 0.4509803950786590576171875), float3(0.4156862795352935791015625, 0.23921568691730499267578125, 0.603921592235565185546875), float3(0.549019634723663330078125, 0.17647059261798858642578125, 0.01568627543747425079345703125) });
+constant spvUnsafeArray<int, 3> _96 = spvUnsafeArray<int, 3>({ -1, -1, -1 });
+constant spvUnsafeArray<float, 3> _97 = spvUnsafeArray<float, 3>({ 0.0, 0.0, 0.0 });
+
+kernel void main0(constant type_UniformBuffer& UniformBuffer [[buffer(0)]], texture2d<float, access::write> image [[texture(0)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        uint2 _106 = uint2(image.get_width(), image.get_height());
+        uint _107 = _106.x;
+        uint _108 = _106.y;
+        bool _117;
+        if (gl_GlobalInvocationID.x < _107)
+        {
+            _117 = gl_GlobalInvocationID.y >= _108;
+        }
+        else
+        {
+            _117 = true;
+        }
+        if (_117)
+        {
+            break;
+        }
+        float _143 = float(1u << (uint(UniformBuffer.Steps) & 31u));
+        float _144 = _143 * 0.57735025882720947265625;
+        float _145 = (((float(gl_GlobalInvocationID.x) / float(_107)) * UniformBuffer.Zoom) + UniformBuffer.Pan.x) * _144;
+        float _146 = (((float(gl_GlobalInvocationID.y) / float(_108)) * UniformBuffer.Zoom) + UniformBuffer.Pan.y) * _144;
+        float _148 = 0.366025388240814208984375 * (_145 + _146);
+        float _151 = 1.0 / _143;
+        float _152 = (_145 + _148) * _151;
+        float _153 = (_146 + _148) * _151;
+        int _155 = int(floor(_152));
+        int _157 = int(floor(_153));
+        uint _162 = uint(_155);
+        uint _163 = uint(_157);
+        uint4 _166 = (uint4(_162, _163, 0u, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+        uint _167 = _166.y;
+        uint _168 = _166.w;
+        uint _171 = _166.x + (_167 * _168);
+        uint _172 = _166.z;
+        uint _174 = _167 + (_172 * _171);
+        uint _176 = _172 + (_171 * _174);
+        uint4 _179 = uint4(_171, _174, _176, _168 + (_174 * _176));
+        uint4 _181 = _179 ^ (_179 >> uint4(16u));
+        uint _187 = uint(UniformBuffer.Variety);
+        uint _191 = uint(_155 + 1);
+        uint4 _194 = (uint4(_191, _163, 0u, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+        uint _195 = _194.y;
+        uint _196 = _194.w;
+        uint _199 = _194.x + (_195 * _196);
+        uint _200 = _194.z;
+        uint _202 = _195 + (_200 * _199);
+        uint _204 = _200 + (_199 * _202);
+        uint4 _207 = uint4(_199, _202, _204, _196 + (_202 * _204));
+        uint4 _209 = _207 ^ (_207 >> uint4(16u));
+        uint _218 = uint(_157 + 1);
+        uint4 _221 = (uint4(_162, _218, 0u, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+        uint _222 = _221.y;
+        uint _223 = _221.w;
+        uint _226 = _221.x + (_222 * _223);
+        uint _227 = _221.z;
+        uint _229 = _222 + (_227 * _226);
+        uint _231 = _227 + (_226 * _229);
+        uint4 _234 = uint4(_226, _229, _231, _223 + (_229 * _231));
+        uint4 _236 = _234 ^ (_234 >> uint4(16u));
+        uint4 _246 = (uint4(_191, _218, 0u, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+        uint _247 = _246.y;
+        uint _248 = _246.w;
+        uint _251 = _246.x + (_247 * _248);
+        uint _252 = _246.z;
+        uint _254 = _247 + (_252 * _251);
+        uint _256 = _252 + (_251 * _254);
+        uint4 _259 = uint4(_251, _254, _256, _248 + (_254 * _256));
+        uint4 _261 = _259 ^ (_259 >> uint4(16u));
+        int _270;
+        int _273;
+        int _275;
+        int _277;
+        int _279;
+        float _281;
+        int _283;
+        float _285;
+        _270 = int((_236.x + (_236.y * _236.w)) % _187);
+        _273 = int((_209.x + (_209.y * _209.w)) % _187);
+        _275 = int((_261.x + (_261.y * _261.w)) % _187);
+        _277 = int((_181.x + (_181.y * _181.w)) % _187);
+        _279 = _157;
+        _281 = _153;
+        _283 = _155;
+        _285 = _152;
+        int _280;
+        float _282;
+        int _284;
+        float _286;
+        int _271;
+        int _274;
+        int _276;
+        int _278;
+        for (int _287 = 1; _287 <= UniformBuffer.Steps; _270 = _271, _273 = _274, _275 = _276, _277 = _278, _279 = _280, _281 = _282, _283 = _284, _285 = _286, _287++)
+        {
+            int _292 = 2 * _283;
+            int _294 = 2 * _279;
+            uint _295 = uint(_292 + 1);
+            uint _297 = uint(_287);
+            uint4 _300 = (uint4(_295, uint(_294), _297, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+            uint _301 = _300.y;
+            uint _302 = _300.w;
+            uint _305 = _300.x + (_301 * _302);
+            uint _306 = _300.z;
+            uint _308 = _301 + (_306 * _305);
+            uint _310 = _306 + (_305 * _308);
+            uint4 _313 = uint4(_305, _308, _310, _302 + (_308 * _310));
+            uint4 _315 = _313 ^ (_313 >> uint4(16u));
+            int _323 = (((_315.x + (_315.y * _315.w)) & 1u) != 0u) ? _273 : _277;
+            uint4 _328 = (uint4(_295, uint(_294 + 2), _297, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+            uint _329 = _328.y;
+            uint _330 = _328.w;
+            uint _333 = _328.x + (_329 * _330);
+            uint _334 = _328.z;
+            uint _336 = _329 + (_334 * _333);
+            uint _338 = _334 + (_333 * _336);
+            uint4 _341 = uint4(_333, _336, _338, _330 + (_336 * _338));
+            uint4 _343 = _341 ^ (_341 >> uint4(16u));
+            int _351 = (((_343.x + (_343.y * _343.w)) & 1u) != 0u) ? _275 : _270;
+            uint _354 = uint(_294 + 1);
+            uint4 _357 = (uint4(uint(_292), _354, _297, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+            uint _358 = _357.y;
+            uint _359 = _357.w;
+            uint _362 = _357.x + (_358 * _359);
+            uint _363 = _357.z;
+            uint _365 = _358 + (_363 * _362);
+            uint _367 = _363 + (_362 * _365);
+            uint4 _370 = uint4(_362, _365, _367, _359 + (_365 * _367));
+            uint4 _372 = _370 ^ (_370 >> uint4(16u));
+            int _380 = (((_372.x + (_372.y * _372.w)) & 1u) != 0u) ? _270 : _277;
+            uint4 _385 = (uint4(uint(_292 + 2), _354, _297, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+            uint _386 = _385.y;
+            uint _387 = _385.w;
+            uint _390 = _385.x + (_386 * _387);
+            uint _391 = _385.z;
+            uint _393 = _386 + (_391 * _390);
+            uint _395 = _391 + (_390 * _393);
+            uint4 _398 = uint4(_390, _393, _395, _387 + (_393 * _395));
+            uint4 _400 = _398 ^ (_398 >> uint4(16u));
+            int _408 = (((_400.x + (_400.y * _400.w)) & 1u) != 0u) ? _275 : _273;
+            uint4 _411 = (uint4(_295, _354, _297, UniformBuffer.Seed) * uint4(1664525u)) + uint4(1013904223u);
+            uint _412 = _411.y;
+            uint _413 = _411.w;
+            uint _416 = _411.x + (_412 * _413);
+            uint _417 = _411.z;
+            uint _419 = _412 + (_417 * _416);
+            uint _421 = _417 + (_416 * _419);
+            uint4 _424 = uint4(_416, _419, _421, _413 + (_419 * _421));
+            uint4 _426 = _424 ^ (_424 >> uint4(16u));
+            int _434 = (((_426.x + (_426.y * _426.w)) & 1u) != 0u) ? _275 : _277;
+            _286 = _285 * 2.0;
+            _282 = _281 * 2.0;
+            _284 = int(floor(_286));
+            _280 = int(floor(_282));
+            int _437 = _284 - _292;
+            int _438 = _280 - _294;
+            bool _439 = _437 == 0;
+            bool _443;
+            if (_439)
+            {
+                _443 = _438 == 0;
+            }
+            else
+            {
+                _443 = false;
+            }
+            if (_443)
+            {
+                _276 = _434;
+                _271 = _380;
+                _274 = _323;
+                _278 = _277;
+            }
+            else
+            {
+                bool _451;
+                if (_437 == 1)
+                {
+                    _451 = _438 == 0;
+                }
+                else
+                {
+                    _451 = false;
+                }
+                int _463;
+                int _464;
+                int _465;
+                int _466;
+                if (_451)
+                {
+                    _463 = _408;
+                    _464 = _434;
+                    _465 = _273;
+                    _466 = _323;
+                }
+                else
+                {
+                    bool _458;
+                    if (_439)
+                    {
+                        _458 = _438 == 1;
+                    }
+                    else
+                    {
+                        _458 = false;
+                    }
+                    _463 = _458 ? _351 : _275;
+                    _464 = _458 ? _270 : _351;
+                    _465 = _458 ? _434 : _408;
+                    _466 = _458 ? _380 : _434;
+                }
+                _276 = _463;
+                _271 = _464;
+                _274 = _465;
+                _278 = _466;
+            }
+        }
+        float _468 = _285 - float(_283);
+        float _470 = _281 - float(_279);
+        bool _471 = _470 > _468;
+        int _472 = _471 ? _270 : _273;
+        spvUnsafeArray<int, 3> _100 = spvUnsafeArray<int, 3>({ -1, -1, -1 });
+        spvUnsafeArray<float, 3> _101 = spvUnsafeArray<float, 3>({ 0.0, 0.0, 0.0 });
+        float _473 = _468 - _470;
+        float _475 = 1.0 - (_468 * _468);
+        float _477 = 1.0 - (_470 * _470);
+        float _481 = (_475 * _477) * (1.0 - (_473 * _473));
+        for (int _483 = 0; _483 < 3; _483++)
+        {
+            bool _496;
+            if (_100[_483] != (-1))
+            {
+                _496 = _100[_483] == _277;
+            }
+            else
+            {
+                _496 = true;
+            }
+            if (_496)
+            {
+                _100[_483] = _277;
+                _101[_483] += _481;
+                break;
+            }
+        }
+        float _502 = _468 - 1.0;
+        float _503 = _470 - 1.0;
+        float _504 = _502 - _503;
+        float _506 = 1.0 - (_502 * _502);
+        float _508 = 1.0 - (_503 * _503);
+        float _512 = (_506 * _508) * (1.0 - (_504 * _504));
+        for (int _514 = 0; _514 < 3; _514++)
+        {
+            bool _527;
+            if (_100[_514] != (-1))
+            {
+                _527 = _100[_514] == _275;
+            }
+            else
+            {
+                _527 = true;
+            }
+            if (_527)
+            {
+                _100[_514] = _275;
+                _101[_514] += _512;
+                break;
+            }
+        }
+        if (_471)
+        {
+            float _536 = _468 - _503;
+            float _540 = (_475 * _508) * (1.0 - (_536 * _536));
+            for (int _542 = 0; _542 < 3; _542++)
+            {
+                bool _555;
+                if (_100[_542] != (-1))
+                {
+                    _555 = _100[_542] == _472;
+                }
+                else
+                {
+                    _555 = true;
+                }
+                if (_555)
+                {
+                    _100[_542] = _472;
+                    _101[_542] += _540;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            float _561 = _502 - _470;
+            float _565 = (_506 * _477) * (1.0 - (_561 * _561));
+            for (int _567 = 0; _567 < 3; _567++)
+            {
+                bool _580;
+                if (_100[_567] != (-1))
+                {
+                    _580 = _100[_567] == _472;
+                }
+                else
+                {
+                    _580 = true;
+                }
+                if (_580)
+                {
+                    _100[_567] = _472;
+                    _101[_567] += _565;
+                    break;
+                }
+            }
+        }
+        float _594;
+        int _595;
+        if (_101[0] > (-1.0))
+        {
+            _594 = _101[0];
+            _595 = _100[0];
+        }
+        else
+        {
+            _594 = -1.0;
+            _595 = 0;
+        }
+        float _604;
+        int _605;
+        if (_101[1] > _594)
+        {
+            _604 = _101[1];
+            _605 = _100[1];
+        }
+        else
+        {
+            _604 = _594;
+            _605 = _595;
+        }
+        int _613;
+        if (_101[2] > _604)
+        {
+            _613 = _100[2];
+        }
+        else
+        {
+            _613 = _605;
+        }
+        image.write(float4(_95[_613 - 9 * (_613 / 9)], 1.0), uint2(gl_GlobalInvocationID.xy));
+        break;
+    } while(false);
+}
+
