@@ -19,6 +19,7 @@ static Example *Examples[] = {
     &BasicCompute_Example,
     &HexFractalStateless_Example,
     &Cube3D_Example,
+    &BatchedShapes_Example,
 };
 #define NUM_EXAMPLES SDL_arraysize(Examples)
 
