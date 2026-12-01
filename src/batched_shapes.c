@@ -6,6 +6,8 @@
 typedef struct BatchedShapesCtx {
     SDL_FColor Color;
     SDL_GPUBuffer *StorageBuffer;
+    SDL_GPUTransferBuffer *DataTransferBuffer;
+    SDL_GPUGraphicsPipeline *GraphicsPipeline;
 } BatchedShapesCtx;
 
 // shapedata
@@ -57,13 +59,36 @@ static int Init(Context *c) {
     SDL_Log("max shapes: %d, storage buffer size: %u kb", MAX_SHAPES, store_buff_info.size / 1024);
 
     // transfer buffer
-
+    SDL_GPUTransferBufferCreateInfo transfer_buff_info = {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+        .size = store_buff_info.size
+    };
+    SDL_GPUTransferBuffer *transfer_buff = SDL_CreateGPUTransferBuffer(c->Device, &transfer_buff_info);
+    if (!transfer_buff) {SDL_Log("Failed create transfer buffer %s", SDL_GetError()); return 1; }
+    
     // graphics pipe
+    
+    SDL_GPUGraphicsPipelineCreateInfo pipe_info = {0};
+    pipe_info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipe_info.vertex_shader = vert;
+    pipe_info.fragment_shader = frag;
 
+    pipe_info.target_info = (SDL_GPUGraphicsPipelineTargetInfo) {
+        .num_color_targets = 1,
+        .color_target_descriptions = (SDL_GPUColorTargetDescription[]){{
+            .format = SDL_GetGPUSwapchainTextureFormat(c->Device, c->Window)
+        }}
+    };
+
+    SDL_GPUGraphicsPipeline *pipe = SDL_CreateGPUGraphicsPipeline(c->Device, &pipe_info);
+    
     SDL_ReleaseGPUShader(c->Device, vert);
     SDL_ReleaseGPUShader(c->Device, frag);
+    if (!pipe) {SDL_Log("Failed create graphics pipeline %s", SDL_GetError()); return 1; }
 
     data->StorageBuffer = storage_buff;
+    data->DataTransferBuffer = transfer_buff;
+    data->GraphicsPipeline = pipe;
     c->ExampleData = data;
 
     return 0;
@@ -111,6 +136,12 @@ static void Quit(Context *c) {
 
     if (data->StorageBuffer) SDL_ReleaseGPUBuffer(c->Device, data->StorageBuffer);
     data->StorageBuffer = NULL;
+
+    if (data->DataTransferBuffer) SDL_ReleaseGPUTransferBuffer(c->Device, data->DataTransferBuffer);
+    data->DataTransferBuffer = NULL;
+
+    if (data->GraphicsPipeline) SDL_ReleaseGPUGraphicsPipeline(c->Device, data->GraphicsPipeline);
+    data->GraphicsPipeline = NULL;
 
     SDL_free(data);
     c->ExampleData = NULL;
