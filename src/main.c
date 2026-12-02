@@ -14,6 +14,7 @@ static Example *Examples[] = {
     &BasicIndexBuffer_Example,
     &BasicUniform_Example,
     &BasicTexture_Example,
+    &BasicBlit_Example,
     &Basic3DPyramid_Example,
     &Pong_Example,
     &BasicCompute_Example,
