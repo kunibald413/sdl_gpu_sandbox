@@ -16,5 +16,6 @@ extern Example BasicCompute_Example;
 extern Example HexFractalStateless_Example;
 extern Example Cube3D_Example;
 extern Example BatchedShapes_Example;
+extern Example BatchedShapesAndSprites_Example;
 
 #endif

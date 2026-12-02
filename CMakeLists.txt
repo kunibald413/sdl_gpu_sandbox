@@ -28,6 +28,7 @@ add_executable(${PROJECT_NAME}
     src/hex_fractal_stateless.c
     src/cube_3d.c
     src/batched_shapes.c
+    src/batched_shapes_and_sprites.c
     
 )
 
