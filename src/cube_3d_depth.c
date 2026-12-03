@@ -120,14 +120,14 @@ static int Init(Context *c) {
         {CUBE_HALF,  CUBE_HALF, -CUBE_HALF, COLOR_TEAL},
     };
 
-    const SDL_GPUFrontFace FRONT_FACE = SDL_GPU_FRONTFACE_CLOCKWISE;
+    const SDL_GPUFrontFace FRONT_FACE = SDL_GPU_FRONTFACE_CLOCKWISE; // lord have mercy
     // 6 faces, each 2 triangles, each 3 corners
     Uint32 indicies[6 * 2 * 3] = {
-         0,  1,  2,  2,  3,  0, // front
-         4,  5,  6,  6,  7,  4, // back
-         8,  9, 10, 10, 11,  8, // top
+        0,  3,  2,  2,  1,  0, // front
+        4,  5,  6,  6,  7,  4, // back
+        8, 11, 10, 10,  9,  8, // top
         12, 13, 14, 14, 15, 12, // bottom
-        16, 17, 18, 18, 19, 16, // left
+        16, 19, 18, 18, 17, 16, // left
         20, 21, 22, 22, 23, 20, // right
     };
 
