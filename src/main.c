@@ -20,6 +20,7 @@ static Example *Examples[] = {
     &BasicCompute_Example,
     &HexFractalStateless_Example,
     &Cube3D_Example,
+    &Cube3D_Depth_Example,
     &BatchedShapes_Example,
     &BatchedShapesAndSprites_Example,
 };
